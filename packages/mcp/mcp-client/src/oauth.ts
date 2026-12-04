@@ -272,7 +272,10 @@ export class McpOAuthAuthorization {
         },
         tokens: () => undefined,
         saveTokens: () => { throw new McpLocalError('MCP OAuth requires an authorization callback before committing', 'MCP_OAUTH_FAILED') },
-        saveDiscoveryState: (value) => { discovery = value },
+        saveDiscoveryState: (value) => {
+          this.credentials.assertIssuer(value.authorizationServerMetadata?.issuer)
+          discovery = value
+        },
         discoveryState: () => discovery,
         saveResourceUrl: (value) => { resource = value },
         saveCodeVerifier: (value) => { verifier = this.binding.remember(value) },

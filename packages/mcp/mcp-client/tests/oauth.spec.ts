@@ -16,6 +16,27 @@ import { authorize, callback, captureLogs, oauthWorld, phase } from './oauth-fix
 
 // The HTTP request deadline is 10 s; no test relies on waiting for that deadline.
 describe('MCP OAuth', () => {
+  it.each(['matching', 'different', 'missing'] as const)('binds the expected issuer before registration and browser handoff (%s)', async (issuer) => {
+    const world = await oauthWorld()
+    if (issuer === 'missing') world.behavior.metadata = false
+    const expectedIssuer = issuer === 'different' ? 'https://other.example' : world.origin
+    const config = { ...world.config, oauth: { ...world.config.oauth, expectedIssuer } }
+    const owner = world.owner(config)
+    if (issuer === 'matching') {
+      await authorize(owner)
+      expect(world.registrations()).toBe(1)
+      expect((await new McpOAuthCredentials(world.ctx, config.oauth).read(config.url, new AbortController().signal)).issuer).toBe(expectedIssuer)
+    } else {
+      await owner.start()
+      await phase(() => owner.current(), 'failed')
+      expect(owner.current()?.lastError).toContain('binding')
+      expect(owner.current()).not.toHaveProperty('authorizationUrl')
+      expect(world.registrations()).toBe(0)
+      expect(world.tokens()).toBe(0)
+      expect(await world.ctx.credentials.listRecords()).toEqual([])
+    }
+  })
+
   it('requires interactive services only for explicit authorization and rejects mixed Authorization configuration', async () => {
     const world = await oauthWorld(false)
     const owner = world.owner()

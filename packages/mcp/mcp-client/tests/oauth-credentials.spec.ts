@@ -49,6 +49,28 @@ it('rejects incompatible durable grants and changed endpoint, client, or scope w
   expect(world.requests).toHaveLength(count)
 })
 
+it('checks the expected issuer on restoration, every request and refresh', async () => {
+  const { ctx, config, signal, grant, replace, behavior, tokens, requests } = await credentials()
+  const store = new McpOAuthCredentials(ctx, { ...config.oauth, expectedIssuer: grant.issuer })
+  expect(await store.read(config.url, signal)).toEqual(grant)
+  const transport = store.transport(grant, signal, fetch)
+  expect(await transport.authProvider.token()).toBe(grant.tokens.access_token)
+  behavior.rejection = { status: 401 }
+  const response = await transport.fetch(config.url, { headers: { authorization: 'Bearer ' + grant.tokens.access_token } })
+  await response.arrayBuffer()
+  await replace(oauthRecord({ ...grant, issuer: 'https://other.example', expiresAt: 0 }))
+  const count = requests.length
+  await expect(store.read(config.url, signal)).rejects.toThrow('binding')
+  await expect(transport.authProvider.token()).rejects.toThrow('binding')
+  await expect(transport.fetch(config.url, { headers: { authorization: 'Bearer ' + grant.tokens.access_token } })).rejects.toThrow('binding')
+  await expect(transport.authProvider.onUnauthorized({ serverUrl: new URL(config.url), fetchFn: fetch, response })).rejects.toThrow('binding')
+  expect(requests).toHaveLength(count)
+  expect(tokens()).toBe(1)
+  await replace(oauthRecord({ ...grant, expiresAt: 0 }))
+  expect(await transport.authProvider.token()).toBe('access-2')
+  expect((await store.read(config.url, signal)).issuer).toBe(grant.issuer)
+})
+
 it('refuses to read or overwrite incompatible client records, but can update compatible registrations', async () => {
   const { store, ctx, grant, signal } = await credentials()
   const key = parseCredentialKey(grant.clientKey)

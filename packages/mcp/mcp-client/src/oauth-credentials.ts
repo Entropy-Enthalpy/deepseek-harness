@@ -100,6 +100,17 @@ export class McpOAuthCredentials {
   }
 
   /**
+   * Reject a discovered or saved issuer that differs from the configured issuer.
+   * @param issuer - declared issuer, absent when discovery supplied no metadata.
+   * @throws McpAuthorizationRequired when an expected issuer is missing or different.
+   */
+  assertIssuer(issuer: string | undefined): void {
+    if (this.config.expectedIssuer !== undefined && issuer !== this.config.expectedIssuer) {
+      throw new McpAuthorizationRequired('binding')
+    }
+  }
+
+  /**
    * Address a registration for the configured client ID and scope.
    * @param serverUrl - resolved MCP endpoint.
    * @param issuer - authorization issuer.
@@ -107,6 +118,7 @@ export class McpOAuthCredentials {
    * @returns the entry-owned registration key.
    */
   clientKey(serverUrl: string, issuer: string, redirectUri: string): CredentialKey {
+    this.assertIssuer(issuer)
     const digest = createHash('sha256').update(JSON.stringify([serverUrl, issuer, redirectUri, this.config.clientId, this.config.scope])).digest('hex')
     return credentialKey(credentialKeyScope(this.key), credentialKeyId(this.key) + '-client-' + digest)
   }
@@ -155,6 +167,7 @@ export class McpOAuthCredentials {
     const parsed = record.kind === 'grant' ? GrantSchema.safeParse(record.payload) : undefined
     if (!parsed?.success) throw new McpAuthorizationRequired('binding')
     const grant = parsed.data
+    this.assertIssuer(grant.issuer)
     if (grant.serverUrl !== serverUrl || grant.configuredClientId !== this.config.clientId || grant.configuredScope !== this.config.scope) {
       throw new McpAuthorizationRequired('binding')
     }

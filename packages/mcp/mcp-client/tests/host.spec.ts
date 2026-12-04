@@ -38,6 +38,14 @@ it('resolves server defaults and names every refused field after the server path
     .toThrow('servers.remote: OAuth and an Authorization header cannot be configured together')
   expect(() => host.validate({ ...http, reconnect: { initialDelayMs: 5_000, maxDelayMs: 100 } }, ['servers', 'remote']))
     .toThrow('servers.remote.reconnect.initialDelayMs must be less than or equal to maxDelayMs')
+  const oauth = { credentialKey: 'mcp-client/remote', expectedIssuer: 'https://identity.example/realm' }
+  expect(host.validate({ ...http, oauth }, ['servers', 'remote'])).toMatchObject({ oauth })
+  // @ts-expect-error Configuration input can carry an invalid value before schema validation.
+  expect(() => host.validate({ ...http, oauth: { ...oauth, expectedIssuer: false } }, ['servers', 'remote'])).toThrow()
+  for (const expectedIssuer of ['', 'not-a-url', 'http://identity.example', 'https://user:password@identity.example',
+    'https://identity.example?query', 'https://identity.example#fragment', ' https://identity.example', 'https://identity.example\\realm']) {
+    expect(() => host.validate({ ...http, oauth: { ...oauth, expectedIssuer } }, ['servers', 'remote'])).toThrow()
+  }
 })
 
 it('checks template tokens by field only when expansion is enabled', async () => {
