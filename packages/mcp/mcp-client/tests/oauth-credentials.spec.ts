@@ -22,6 +22,15 @@ it('requires the configured credential provider', async () => {
   expect(() => new McpOAuthCredentials(new Context(), world.config.oauth)).toThrow('credentials provider')
 })
 
+it('rejects malformed expected issuer URLs before any authorization or resource request', async () => {
+  const world = await oauthWorld()
+  for (const expectedIssuer of ['not-a-url', 'http://identity.example', 'https://user:password@identity.example',
+    'https://identity.example?query', 'https://identity.example#fragment', ' https://identity.example', 'https://identity.example\\realm']) {
+    expect(() => new McpOAuthCredentials(world.ctx, { ...world.config.oauth, expectedIssuer })).toThrow()
+  }
+  expect(world.requests).toEqual([])
+})
+
 it('refuses credential keys owned by other plugins', async () => {
   const world = await oauthWorld()
   const key = parseCredentialKey('deepseek-account-platform/default')

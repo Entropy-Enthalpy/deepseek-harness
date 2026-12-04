@@ -120,7 +120,7 @@ kind: "package-reference"
 <a id="oauth"></a>
 ### OAuth
 
-`oauth.expectedIssuer` 可锁定授权服务器的完整 issuer，支持不含用户信息、查询参数或片段的 HTTPS 地址及回环 HTTP 地址。显式授权在注册客户端或交出浏览器授权链接前要求 issuer 元数据完全匹配。恢复已保存授权、取得令牌、发送 MCP 请求和刷新令牌时会重新核对。issuer 元数据缺失或不匹配时，以 `binding` 原因要求授权。省略该选项保留原发现行为。这项比较不限制发现过程或授权服务器可指定的 HTTPS 端点。
+`oauth.expectedIssuer` 可锁定授权服务器的完整 issuer。可序列化的设置 schema 要求非空字符串，原生凭据构造入口在任何请求前校验其为不含用户信息、查询参数或片段的 HTTPS 地址或回环 HTTP 地址。显式授权在注册客户端或交出浏览器授权链接前要求 issuer 元数据完全匹配。恢复已保存授权、取得令牌、发送 MCP 请求和刷新令牌时会重新核对。issuer 元数据缺失或不匹配时，以 `binding` 原因要求授权。省略该选项保留原发现行为。这项比较不限制发现过程或授权服务器可指定的 HTTPS 端点。
 
 为 Streamable HTTP 条目设置稳定的 `mcp-client/<id>` 凭据记录地址 `oauth.credentialKey`，并加载凭据提供方。在所属插件条目上声明 `inject: [credentials]`，使启动等待该提供方就绪。OAuth 不能与 `Authorization` 请求头同时配置。连接和探测只使用已提交的授权，不会打开浏览器或注册客户端。缺失凭据、令牌被拒绝或明确的权限不足响应会使连接进入 `waiting-authorization`；探测返回失败结果。其原因为：没有已保存授权时为 `missing`，access token 过期且没有 refresh token 时为 `expired`，授权与解析后的 `url` 或 OAuth 选项不再匹配时为 `binding`，服务器拒绝令牌时为 `rejected`，服务器要求更多权限范围时为 `scope`。授权失效时正在进行的工具调用会以该原因失败，例如 `MCP OAuth requires authorization: scope`。探测可能刷新并持久化过期授权。普通 HTTP 403 错误不改变授权状态。诊断、工具调用失败与 `isError` 结果会把连接发送过的每个 access token 替换为 `[redacted]`。
 

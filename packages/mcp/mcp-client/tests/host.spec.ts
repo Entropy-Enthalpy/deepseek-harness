@@ -1,12 +1,13 @@
 /** The MCP client host: configuration validation, instances below the host, probes, and authorization owners. */
 
-import { expect, it, onTestFinished } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import Schema from '@deepseek-ai/schemastery'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Tools from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
-import { McpClientHost, type ConfigInput } from '@deepseek-ai/dsh-mcp-client'
+import { Config, McpClientHost, type ConfigInput } from '@deepseek-ai/dsh-mcp-client'
 import { authorize, oauthWorld } from './oauth-fixture.ts'
 import { startHttpMcpFixture } from './http-fixture.ts'
 
@@ -42,9 +43,15 @@ it('resolves server defaults and names every refused field after the server path
   expect(host.validate({ ...http, oauth }, ['servers', 'remote'])).toMatchObject({ oauth })
   // @ts-expect-error Configuration input can carry an invalid value before schema validation.
   expect(() => host.validate({ ...http, oauth: { ...oauth, expectedIssuer: false } }, ['servers', 'remote'])).toThrow()
-  for (const expectedIssuer of ['', 'not-a-url', 'http://identity.example', 'https://user:password@identity.example',
-    'https://identity.example?query', 'https://identity.example#fragment', ' https://identity.example', 'https://identity.example\\realm']) {
-    expect(() => host.validate({ ...http, oauth: { ...oauth, expectedIssuer } }, ['servers', 'remote'])).toThrow()
+  expect(() => host.validate({ ...http, oauth: { ...oauth, expectedIssuer: '' } }, ['servers', 'remote'])).toThrow()
+  const wire = JSON.parse(JSON.stringify(Config.toJSON())) as Schema
+  const evaluator = vi.spyOn(globalThis, 'Function').mockImplementation(() => { throw new EvalError('unsafe-eval is disabled') })
+  try {
+    const form = new Schema(wire)
+    expect(form({ ...http, oauth })).toMatchObject({ oauth })
+    expect(() => form({ ...http, oauth: { ...oauth, expectedIssuer: false } })).toThrow()
+  } finally {
+    evaluator.mockRestore()
   }
 })
 

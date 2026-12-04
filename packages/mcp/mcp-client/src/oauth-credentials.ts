@@ -90,6 +90,13 @@ export class McpOAuthCredentials {
 
   constructor(private readonly ctx: Context, private readonly config: McpOAuthConfig) {
     this.key = parseCredentialKey(OAuthSchema(config).credentialKey)
+    if (config.expectedIssuer !== undefined) {
+      const url = new URL(config.expectedIssuer)
+      assertOAuthUrl(url)
+      if (url.username || url.password || /[\s\\?#]/.test(config.expectedIssuer)) {
+        throw new McpLocalError('MCP expected issuer must not contain credentials, whitespace, query or fragment', 'MCP_OAUTH_FAILED')
+      }
+    }
     this.store()
   }
 

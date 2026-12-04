@@ -21,17 +21,10 @@ export interface McpOAuthConfig {
 /** Input before authorization budgets receive their defaults. */
 export type McpOAuthConfigInput = Pick<McpOAuthConfig, 'credentialKey'> & Partial<Omit<McpOAuthConfig, 'credentialKey'>>
 
-/** Validate explicit OAuth configuration and resolve its request and interaction budgets. */
+/** Declare serializable OAuth fields and resolve request and interaction budgets. */
 export const OAuthSchema: z<McpOAuthConfigInput, McpOAuthConfig> = z.object({
   credentialKey: z.string().pattern(/^mcp-client\//).required(),
-  expectedIssuer: z.transform(z.string(), (value) => {
-    const url = new URL(value)
-    if (url.username || url.password || /[\s\\?#]/.test(value)
-      || url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {
-      throw new TypeError('expectedIssuer must be an HTTPS issuer URL, or loopback HTTP, without credentials, query or fragment')
-    }
-    return value
-  }),
+  expectedIssuer: z.string().pattern(/\S/),
   clientId: z.string().pattern(/\S/),
   scope: z.string(),
   requestTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS).default(10_000),
